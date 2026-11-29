@@ -2,12 +2,13 @@ import os
 from uuid import UUID
 
 from conftest import assert_http, seed_account, seed_category, seed_expense, seed_membership, seed_user
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from app.db.models.expense import ExpenseStatus
 from app.db.models.financial_profile import FinancialProfile
 from app.db.models.membership import MembershipRole
+from app.db.models.recurring_template import RecurringTemplate
 from app.domain.accounts.account import AccountStatus
 
 # ---- Import your FastAPI app and DB base/models ----
@@ -67,6 +68,20 @@ def test_create_account_assigns_current_user_owner_and_seeds_categories(client, 
     assert_http(categories_resp, 200)
     category_names = {category["name"] for category in categories_resp.json()}
     assert {"Entertainment", "Miscellaneous"}.issubset(category_names)
+
+
+def test_create_account_seeds_no_recurring_templates(client, db_session, test_user_id):
+    """A new workspace starts without recurring templates: the app never invents bills (B-4)."""
+    owner = seed_user(db_session, id=UUID(test_user_id))
+
+    resp = client.post(
+        "/api/v1/accounts/", headers={"X-User-Id": str(owner.id)}, json={"name": "Fresh Account", "status": "ACTIVE"}
+    )
+    assert_http(resp, 200)
+    account_id = UUID(resp.json()["id"])
+
+    templates = db_session.scalars(select(RecurringTemplate).where(RecurringTemplate.account_id == account_id)).all()
+    assert templates == []
 
 
 def test_accounts_patch_active_owner_can_deactivate(client, db_session):

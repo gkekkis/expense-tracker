@@ -22,7 +22,6 @@ from ...errors.errors import AccountDoesNotExistError, AccountUpdateForbiddenErr
 from ...schemas.account import AccountCreate
 from ..audit_log_service import account_snapshot, membership_snapshot, record_audit_log
 from ..authorization_service import require_account_member
-from .onboarding import process_new_account_onboarding
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +38,6 @@ def create_account(session: Session, account_in: AccountCreate, current_user_id:
     owner_membership = Membership(user_id=current_user_id, account_id=db_account.id, role=MembershipRole.OWNER)
     session.add(owner_membership)
 
-    db_account = process_new_account_onboarding(session=session, account=db_account, category_ids=category_ids)
     session.flush()
 
     record_audit_log(
