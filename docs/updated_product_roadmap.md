@@ -184,7 +184,7 @@ In scope:
 
 - manual and CSV transaction import with review and duplicate handling, followed by Greek e-receipt import from the receipt QR code on the same review pipeline;
 - household income and refunds, available-to-spend v0, upcoming bills, goals (optionally set during onboarding), and reserves;
-- recurring items typed as essentials or subscriptions, with renewal reminders, and optional automatic approval for fixed-amount recurring items, with a workspace default of suggesting it for essentials or reviewing everything;
+- recurring items typed as essentials or subscriptions, repeating every 2, 3, or 6 months as well as weekly, monthly, or yearly, with renewal reminders, and optional automatic approval for fixed-amount recurring items, with a workspace default of suggesting it for essentials or reviewing everything;
 - clearer shared contributions, responsibility, and member review flows, including splitting an expense, who paid for what, settling up, and household shares with effective dates so past months keep the shares that applied then;
 - password reset and change in the app, and sign out on every device, before the pilot cohort joins;
 - category management;
