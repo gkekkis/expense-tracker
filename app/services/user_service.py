@@ -14,6 +14,7 @@ from ..db.models.membership import Membership
 from ..db.models.user import User
 from ..errors.errors import UserDoesNotExistError, UserHasNoAccountsError
 from ..schemas.user import UserCreate  # noqa: TCH001
+from .audit_log_service import record_audit_log
 
 
 def create_user(session: Session, user_in: UserCreate) -> User:
@@ -23,7 +24,28 @@ def create_user(session: Session, user_in: UserCreate) -> User:
     session.add(db_user)
     session.flush()
 
+    record_audit_log(
+        session,
+        actor_user_id=None,
+        account_id=None,
+        action="user.created",
+        entity_type="user",
+        entity_id=db_user.id,
+        after={"status": db_user.status},
+    )
+
     return db_user
+
+
+def set_user_password(session: Session, user: User, password: str) -> User:
+    user.password_hash = hash_password(password)
+    session.flush()
+
+    record_audit_log(
+        session, actor_user_id=None, account_id=None, action="user.password_set", entity_type="user", entity_id=user.id
+    )
+
+    return user
 
 
 def get_all_users(session: Session) -> Sequence[User]:

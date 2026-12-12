@@ -9,28 +9,14 @@ from sqlalchemy.orm import Session
 
 from ...errors.errors import UserListForbiddenError, UserReadForbiddenError
 from ...schemas.account import AccountRead
-from ...schemas.user import UserCreate, UserRead
-from ...services.user_service import (
-    create_user,
-    get_accounts_by_id,
-    get_all_users,
-    get_user_by_id,
-    search_users_by_exact_email,
-)
+from ...schemas.user import UserRead
+from ...services.user_service import get_accounts_by_id, get_all_users, get_user_by_id, search_users_by_exact_email
 from ..dependencies import allow_local_prototype_features, get_current_user_id, get_db
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 CurrentUser = Annotated[UUID, Depends(get_current_user_id)]
 Db = Annotated[Session, Depends(get_db)]
-
-
-@router.post("/", response_model=UserRead)
-def create_user_endpoint(user_in: UserCreate, db: Db) -> UserRead:
-    db_user = create_user(session=db, user_in=user_in)
-    db.commit()
-    db.refresh(db_user)
-    return db_user
 
 
 @router.get("/", response_model=list[UserRead])

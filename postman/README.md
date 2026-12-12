@@ -45,6 +45,15 @@ Then start the backend:
 uvicorn app.main:app --reload --port 8001
 ```
 
+Public sign-up is closed, so create the three test users once per database with the operator command, in the same
+terminal settings. Enter the environment's `default_password` (`PostmanPass123!`) when asked:
+
+```powershell
+uv run python -m app.user_admin create --email owner@expense-tracker.dev --name "Postman Owner"
+uv run python -m app.user_admin create --email member@expense-tracker.dev --name "Postman Member"
+uv run python -m app.user_admin create --email viewer@expense-tracker.dev --name "Postman Viewer"
+```
+
 Then import both JSON files into Postman and select the `Expense Tracker Local` environment.
 
 ## How To Run
@@ -61,14 +70,12 @@ Run the collection from top to bottom:
 
 The first authenticated owner login stores `access_token`, which the collection uses by default.
 Member and viewer requests use their own request-level bearer tokens. User lookup uses exact email search instead of
-global user listing.
+global user listing; it also stores the member and viewer ids that later requests need.
 
 ## Resetting A Run
 
-The collection generates unique test emails from `run_id` using the `expense-tracker.dev` domain.
+The same three users are reused on every run; each run creates a new account named from `run_id`.
 To start a clean logical run, clear `run_id` in the selected Postman environment before running again.
-
-If your database enforces unique emails, clearing `run_id` is enough because the next run will generate new email addresses.
 
 ## Auth Notes
 
@@ -87,7 +94,7 @@ Prefer bearer tokens for manual QA because they exercise the real authentication
 The collection covers:
 
 - health check
-- user creation, login, current-user lookup, exact email user search, and user-discovery denial
+- login, current-user lookup, exact email user search, and user-discovery denial
 - account creation, listing, reading, and updating
 - default category lookup
 - membership creation and update
