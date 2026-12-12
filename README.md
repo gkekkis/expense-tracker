@@ -107,6 +107,15 @@ Health check:
 GET http://127.0.0.1:8001/api/v1/health/
 ```
 
+There is no public sign-up. Create users and set or reset their passwords with the operator command, which asks for the password without showing it:
+
+```powershell
+uv run python -m app.user_admin create --email alex@example.com --name "Alex"
+uv run python -m app.user_admin set-password --email alex@example.com
+```
+
+It uses the same database settings as the API, so set `DEV`, `TESTING`, and the database variables the same way first. Both commands are recorded in the audit log. A password reset does not end sessions already signed in; their tokens stay valid until they expire.
+
 Login with email/password:
 
 ```text

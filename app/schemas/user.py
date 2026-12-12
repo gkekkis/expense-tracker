@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 from uuid import UUID  # noqa: TCH003
 
 from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
 
 from ..domain.users.user import UserStatus
 
+Password = Annotated[str, Field(min_length=8, max_length=128)]
+
 
 class UserCreate(BaseModel):
     name: str
     status: UserStatus = UserStatus.ACTIVE
     email: EmailStr
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    password: Password | None = None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -32,6 +34,11 @@ class UserCreate(BaseModel):
             raise ValueError(f"{info.field_name} must not be blank.")
 
         return s
+
+
+class UserPasswordSet(BaseModel):
+    email: EmailStr
+    password: Password
 
 
 class UserRead(BaseModel):

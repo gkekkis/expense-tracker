@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b4cf82f0-8f2c-4d93-9f52-0e2b1a8a0a11",
     "name": "Expense Tracker API",
-    "description": "End-to-end API flows for local development and manual QA. Run requests in order from top to bottom after selecting the local environment.",
+    "description": "End-to-end API flows for local development and manual QA. Before the first run, create the owner, member, and viewer users with the operator command (see postman/README.md). Then run requests in order from top to bottom after selecting the local environment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -28,29 +28,19 @@
           "  pm.environment.set('run_id', runId);",
           "}",
           "",
-          "function shouldResetGeneratedEmail(key) {",
+          "// Users are created once with the operator command; public sign-up is closed.",
+          "function setTestEmail(key, role) {",
           "  const value = pm.environment.get(key);",
-          "  return !value || value.endsWith('@postman.local');",
+          "  const generated = !value || value.endsWith('@postman.local') || /^\\w+\\.\\d+@/.test(value);",
+          "  if (generated) {",
+          "    pm.environment.set(key, `${role}@${emailDomain}`);",
+          "  }",
           "}",
           "",
-          "if (!pm.environment.get('owner_name')) {",
-          "  pm.environment.set('owner_name', `Postman Owner ${runId}`);",
-          "}",
-          "if (shouldResetGeneratedEmail('owner_email')) {",
-          "  pm.environment.set('owner_email', `owner.${runId}@${emailDomain}`);",
-          "}",
-          "if (!pm.environment.get('member_name')) {",
-          "  pm.environment.set('member_name', `Postman Member ${runId}`);",
-          "}",
-          "if (shouldResetGeneratedEmail('member_email')) {",
-          "  pm.environment.set('member_email', `member.${runId}@${emailDomain}`);",
-          "}",
-          "if (!pm.environment.get('viewer_name')) {",
-          "  pm.environment.set('viewer_name', `Postman Viewer ${runId}`);",
-          "}",
-          "if (shouldResetGeneratedEmail('viewer_email')) {",
-          "  pm.environment.set('viewer_email', `viewer.${runId}@${emailDomain}`);",
-          "}",
+          "setTestEmail('owner_email', 'owner');",
+          "setTestEmail('member_email', 'member');",
+          "setTestEmail('viewer_email', 'viewer');",
+          "",
           "if (!pm.environment.get('account_name')) {",
           "  pm.environment.set('account_name', `Postman Household ${runId}`);",
           "}",
@@ -107,144 +97,6 @@
     {
       "name": "01 Users & Auth",
       "item": [
-        {
-          "name": "Create Owner User",
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{owner_name}}\",\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{default_password}}\",\n  \"status\": \"ACTIVE\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/users/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                ""
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Owner user created', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "pm.environment.set('owner_user_id', json.id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create Member User",
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{member_name}}\",\n  \"email\": \"{{member_email}}\",\n  \"password\": \"{{default_password}}\",\n  \"status\": \"ACTIVE\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/users/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                ""
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Member user created', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "pm.environment.set('member_user_id', json.id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create Viewer User",
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{viewer_name}}\",\n  \"email\": \"{{viewer_email}}\",\n  \"password\": \"{{default_password}}\",\n  \"status\": \"ACTIVE\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/users/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                ""
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Viewer user created', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "pm.environment.set('viewer_user_id', json.id);"
-                ]
-              }
-            }
-          ]
-        },
         {
           "name": "Login Owner",
           "request": {
@@ -408,10 +260,9 @@
                 "exec": [
                   "pm.test('Authenticated owner is returned', function () {",
                   "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().email).to.eql(pm.environment.get('owner_email'));",
                   "});",
-                  "pm.test('Owner id matches created user', function () {",
-                  "  pm.expect(pm.response.json().id).to.eql(pm.environment.get('owner_user_id'));",
-                  "});"
+                  "pm.environment.set('owner_user_id', pm.response.json().id);"
                 ]
               }
             }
@@ -451,8 +302,49 @@
                   "  pm.response.to.have.status(200);",
                   "  const users = pm.response.json();",
                   "  pm.expect(users).to.be.an('array').with.lengthOf(1);",
-                  "  pm.expect(users[0].id).to.eql(pm.environment.get('member_user_id'));",
-                  "});"
+                  "});",
+                  "pm.environment.set('member_user_id', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search Viewer User By Email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/search?email={{viewer_email}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "{{viewer_email}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Viewer user is found by exact email', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const users = pm.response.json();",
+                  "  pm.expect(users).to.be.an('array').with.lengthOf(1);",
+                  "});",
+                  "pm.environment.set('viewer_user_id', pm.response.json()[0].id);"
                 ]
               }
             }
