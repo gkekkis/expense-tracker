@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from uuid import uuid4
 
-from sqlalchemy import Column, DateTime, Enum, String, func
+from sqlalchemy import Column, DateTime, Enum, Index, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,12 +24,15 @@ class User(Base):
         nullable=False,
     )
     name = Column(String, nullable=False)
-    email = Column(String, unique=True, nullable=True)
+    email = Column(String, nullable=True)
     password_hash = Column(String, nullable=True)
     status = Column(Enum(UserStatus), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+    # One account per email, whatever the capitals. Several NULL emails are still allowed.
+    __table_args__ = (Index("uq_users_email_lower", func.lower(email), unique=True),)
 
     memberships = relationship("Membership", back_populates="user")
     accounts = relationship("Account", secondary="memberships", back_populates="users", viewonly=True)

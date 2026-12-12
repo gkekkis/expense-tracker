@@ -26,6 +26,12 @@ class UserReadForbiddenError(ExpenseTrackerProjectError):
         self.target_user_id = target_user_id
 
 
+class UserLookupForbiddenError(ExpenseTrackerProjectError):
+    def __init__(self, user_id: UUID, account_id: UUID):
+        self.user_id = user_id
+        self.account_id = account_id
+
+
 class UserNotMemberOfTheAccountError(ExpenseTrackerProjectError):
     def __init__(self, user_id: UUID, account_id: UUID):
         self.user_id = user_id

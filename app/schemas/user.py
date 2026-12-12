@@ -41,6 +41,18 @@ class UserPasswordSet(BaseModel):
     password: Password
 
 
+class UserLookupRequest(BaseModel):
+    email: EmailStr
+
+
+class UserLookupRead(BaseModel):
+    """What an Owner sees when adding someone: the name only. The id is needed to create the membership."""
+
+    id: UUID
+    name: str
+    already_member: bool
+
+
 class UserRead(BaseModel):
     id: UUID
     name: str

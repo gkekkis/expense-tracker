@@ -131,8 +131,9 @@ Authorization: Bearer <access_token>
 For local prototype work only, `X-User-Id` and the global `GET /api/v1/users/` user picker can be enabled
 with `DEV=True`, `TESTING=True`, or `ALLOW_X_USER_ID_AUTH=True`.
 
-For normal authenticated flows, use `GET /api/v1/auth/me` for the current user and `GET /api/v1/users/search?email=...`
-for exact email lookup before adding a member.
+For normal authenticated flows, use `GET /api/v1/auth/me` for the current user. Before adding a member, an Owner calls
+`POST /api/v1/accounts/{account_id}/user-lookup` with `{"email": "..."}`: capitals don't matter, and it returns only the
+person's id, name, and whether they are already in that account (or `null` when no one matches).
 
 ## Frontend
 

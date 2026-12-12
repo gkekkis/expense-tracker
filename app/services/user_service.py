@@ -5,16 +5,18 @@ from __future__ import annotations
 from typing import Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TCH002
 
 from ..api.core.security import hash_password
 from ..db.models.account import Account
 from ..db.models.membership import Membership
 from ..db.models.user import User
-from ..errors.errors import UserDoesNotExistError, UserHasNoAccountsError
-from ..schemas.user import UserCreate  # noqa: TCH001
+from ..domain.memberships.membership import MembershipRole
+from ..errors.errors import UserDoesNotExistError, UserHasNoAccountsError, UserLookupForbiddenError
+from ..schemas.user import UserCreate, UserLookupRead
 from .audit_log_service import record_audit_log
+from .authorization_service import require_account_member
 
 
 def create_user(session: Session, user_in: UserCreate) -> User:
@@ -52,11 +54,6 @@ def get_all_users(session: Session) -> Sequence[User]:
     return session.scalars(select(User)).all()
 
 
-def search_users_by_exact_email(session: Session, email: str) -> list[User]:
-    db_user = get_user_by_email(session=session, email=email)
-    return [db_user] if db_user else []
-
-
 def get_user_by_id(session: Session, user_id: UUID) -> User:
     db_user = session.get(User, user_id)
     if db_user is None:
@@ -65,7 +62,27 @@ def get_user_by_id(session: Session, user_id: UUID) -> User:
 
 
 def get_user_by_email(session: Session, email: str) -> User | None:
-    return session.scalars(select(User).where(User.email == email)).first()
+    # lower() on both sides in Postgres, so the match follows the same rule as the uq_users_email_lower index.
+    return session.scalars(select(User).where(func.lower(User.email) == func.lower(email))).first()
+
+
+def lookup_user_for_account(
+    session: Session, account_id: UUID, email: str, current_user_id: UUID
+) -> UserLookupRead | None:
+    """Find a person to add to a workspace. Only Owners may look up, and only the name comes back."""
+    access = require_account_member(session=session, account_id=account_id, user_id=current_user_id)
+    if access.membership.role != MembershipRole.OWNER:
+        raise UserLookupForbiddenError(user_id=current_user_id, account_id=account_id)
+
+    db_user = get_user_by_email(session=session, email=email)
+    if db_user is None:
+        return None
+
+    already_member = (
+        session.scalar(select(1).where(Membership.account_id == account_id, Membership.user_id == db_user.id))
+        is not None
+    )
+    return UserLookupRead(id=db_user.id, name=db_user.name, already_member=already_member)
 
 
 def get_accounts_by_id(session: Session, current_user_id: UUID) -> Sequence[Account]:

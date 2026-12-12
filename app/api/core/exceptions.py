@@ -31,6 +31,7 @@ from ...errors.errors import (
     UserDoesNotExistError,
     UserHasNoAccountsError,
     UserListForbiddenError,
+    UserLookupForbiddenError,
     UserNotMemberOfTheAccountError,
     UserReadForbiddenError,
 )
@@ -67,6 +68,17 @@ def register_exception_handlers(app: FastAPI):
             content={
                 "error_code": "USER_READ_FORBIDDEN",
                 "detail": f"User with id `{exc.user_id}` is not authorized to read user `{exc.target_user_id}`.",
+                "path": request.url.path,
+            },
+        )
+
+    @app.exception_handler(UserLookupForbiddenError)
+    async def user_lookup_forbidden_handler(request: Request, exc: UserLookupForbiddenError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "error_code": "USER_LOOKUP_FORBIDDEN",
+                "detail": f"Only owners of account `{exc.account_id}` can look up people to add.",
                 "path": request.url.path,
             },
         )

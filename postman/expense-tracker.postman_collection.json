@@ -267,121 +267,6 @@
               }
             }
           ]
-        },
-        {
-          "name": "Search Member User By Email",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/v1/users/search?email={{member_email}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                "search"
-              ],
-              "query": [
-                {
-                  "key": "email",
-                  "value": "{{member_email}}"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Member user is found by exact email', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const users = pm.response.json();",
-                  "  pm.expect(users).to.be.an('array').with.lengthOf(1);",
-                  "});",
-                  "pm.environment.set('member_user_id', pm.response.json()[0].id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Search Viewer User By Email",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/v1/users/search?email={{viewer_email}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                "search"
-              ],
-              "query": [
-                {
-                  "key": "email",
-                  "value": "{{viewer_email}}"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Viewer user is found by exact email', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const users = pm.response.json();",
-                  "  pm.expect(users).to.be.an('array').with.lengthOf(1);",
-                  "});",
-                  "pm.environment.set('viewer_user_id', pm.response.json()[0].id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Cannot Read Another User Directly",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/v1/users/{{viewer_user_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                "{{viewer_user_id}}"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Direct user read is forbidden for another user', function () {",
-                  "  pm.response.to.have.status(403);",
-                  "  pm.expect(pm.response.json().error_code).to.eql('USER_READ_FORBIDDEN');",
-                  "});"
-                ]
-              }
-            }
-          ]
         }
       ]
     },
@@ -612,6 +497,131 @@
     {
       "name": "03 Memberships & RBAC",
       "item": [
+        {
+          "name": "Look Up Member By Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{member_email}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/{{account_id}}/user-lookup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{account_id}}",
+                "user-lookup"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Member is found by email, name only', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const person = pm.response.json();",
+                  "  pm.expect(Object.keys(person).sort()).to.eql(['already_member', 'id', 'name']);",
+                  "  pm.expect(person.already_member).to.eql(false);",
+                  "});",
+                  "pm.environment.set('member_user_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Look Up Viewer By Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{viewer_email}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/{{account_id}}/user-lookup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{account_id}}",
+                "user-lookup"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Viewer is found by email, name only', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const person = pm.response.json();",
+                  "  pm.expect(Object.keys(person).sort()).to.eql(['already_member', 'id', 'name']);",
+                  "  pm.expect(person.already_member).to.eql(false);",
+                  "});",
+                  "pm.environment.set('viewer_user_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cannot Read Another User Directly",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/{{viewer_user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{viewer_user_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Direct user read is forbidden for another user', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().error_code).to.eql('USER_READ_FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Add Member To Account",
           "request": {
