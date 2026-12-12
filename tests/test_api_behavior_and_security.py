@@ -1,6 +1,7 @@
 import os
 from uuid import UUID
 
+import pytest
 from conftest import assert_http, seed_account, seed_category, seed_expense, seed_membership, seed_user
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -239,16 +240,67 @@ def test_global_user_list_is_disabled_outside_local_prototype(client, monkeypatc
     assert_http(resp, 403, "USER_LIST_FORBIDDEN")
 
 
-def test_user_search_finds_exact_email_for_authenticated_user(client, db_session):
-    current_user = seed_user(db_session)
-    target_user = seed_user(db_session, email="target-user@example.com")
-
-    resp = client.get(
-        "/api/v1/users/search", params={"current_user_id": str(current_user.id), "email": target_user.email}
+def _lookup(client, *, account_id, email, current_user_id):
+    return client.post(
+        f"/api/v1/accounts/{account_id}/user-lookup",
+        params={"current_user_id": str(current_user_id)},
+        json={"email": email},
     )
 
+
+def _seed_lookup_context(db_session, *, caller_role=MembershipRole.OWNER):
+    caller = seed_user(db_session)
+    account = seed_account(db_session)
+    seed_membership(db_session, user_id=caller.id, account_id=account.id, role=caller_role)
+    target = seed_user(db_session, name="Target Person", email="target@example.com")
+    return caller, account, target
+
+
+def test_user_lookup_ignores_capitals_and_returns_name_only(client, db_session):
+    owner, account, target = _seed_lookup_context(db_session)
+
+    resp = _lookup(client, account_id=account.id, email="Target@Example.COM", current_user_id=owner.id)
+
     assert_http(resp, 200)
-    assert [user["id"] for user in resp.json()] == [str(target_user.id)]
+    # Exact keys, so an email or status can never leak back in.
+    assert resp.json() == {"id": str(target.id), "name": "Target Person", "already_member": False}
+
+
+def test_user_lookup_says_when_person_is_already_a_member(client, db_session):
+    owner, account, target = _seed_lookup_context(db_session)
+    seed_membership(db_session, user_id=target.id, account_id=account.id, role=MembershipRole.MEMBER)
+
+    resp = _lookup(client, account_id=account.id, email="target@example.com", current_user_id=owner.id)
+
+    assert_http(resp, 200)
+    assert resp.json()["already_member"] is True
+
+
+def test_user_lookup_returns_null_when_no_one_matches(client, db_session):
+    owner, account, _ = _seed_lookup_context(db_session)
+
+    resp = _lookup(client, account_id=account.id, email="nobody@example.com", current_user_id=owner.id)
+
+    assert_http(resp, 200)
+    assert resp.json() is None
+
+
+@pytest.mark.parametrize("role", [MembershipRole.MEMBER, MembershipRole.VIEWER])
+def test_user_lookup_is_for_owners_only(client, db_session, role):
+    caller, account, _ = _seed_lookup_context(db_session, caller_role=role)
+
+    resp = _lookup(client, account_id=account.id, email="target@example.com", current_user_id=caller.id)
+
+    assert_http(resp, 403, "USER_LOOKUP_FORBIDDEN")
+
+
+def test_user_lookup_rejects_non_member(client, db_session):
+    _, account, _ = _seed_lookup_context(db_session)
+    outsider = seed_user(db_session)
+
+    resp = _lookup(client, account_id=account.id, email="target@example.com", current_user_id=outsider.id)
+
+    assert_http(resp, 403, "USER_NOT_MEMBER_OF_THE_ACCOUNT")
 
 
 def test_user_read_allows_self_only(client, db_session):

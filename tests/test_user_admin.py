@@ -1,10 +1,12 @@
 import pytest
 from conftest import assert_http
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app import user_admin
 from app.db.models.audit_log import AuditLog
 from app.db.models.user import User
+from app.domain.users.user import UserStatus
 from app.user_admin import UserAdminError
 
 PASSWORD = "first-password-123"
@@ -38,6 +40,22 @@ def test_create_refuses_an_existing_email(db_session):
 
     with pytest.raises(UserAdminError, match="already exists"):
         user_admin.create(db_session, email="alex@example.com", name="Other", password=PASSWORD)
+
+
+def test_create_refuses_an_email_that_differs_only_in_capitals(db_session):
+    user_admin.create(db_session, email="alex@example.com", name="Alex", password=PASSWORD)
+
+    with pytest.raises(UserAdminError, match="already exists"):
+        user_admin.create(db_session, email="Alex@Example.com", name="Other", password=PASSWORD)
+
+
+def test_database_refuses_emails_that_differ_only_in_capitals(db_session):
+    db_session.add(User(name="Alex", email="alex@example.com", status=UserStatus.ACTIVE))
+    db_session.flush()
+
+    with pytest.raises(IntegrityError), db_session.begin_nested():
+        db_session.add(User(name="Other", email="ALEX@example.com", status=UserStatus.ACTIVE))
+        db_session.flush()
 
 
 def test_create_refuses_a_short_password_without_echoing_it(db_session):

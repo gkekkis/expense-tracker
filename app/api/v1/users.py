@@ -3,14 +3,13 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import EmailStr
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ...errors.errors import UserListForbiddenError, UserReadForbiddenError
 from ...schemas.account import AccountRead
 from ...schemas.user import UserRead
-from ...services.user_service import get_accounts_by_id, get_all_users, get_user_by_id, search_users_by_exact_email
+from ...services.user_service import get_accounts_by_id, get_all_users, get_user_by_id
 from ..dependencies import allow_local_prototype_features, get_current_user_id, get_db
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -30,13 +29,6 @@ def get_all_users_endpoint(db: Db) -> list[UserRead]:
 @router.get("/me/accounts", response_model=list[AccountRead])
 def get_accounts_by_id_endpoint(current_user_id: CurrentUser, db: Db) -> list[AccountRead]:
     return list(get_accounts_by_id(session=db, current_user_id=current_user_id))
-
-
-@router.get("/search", response_model=list[UserRead])
-def search_users_endpoint(
-    current_user_id: CurrentUser, db: Db, email: Annotated[EmailStr, Query(...)]
-) -> list[UserRead]:
-    return search_users_by_exact_email(session=db, email=str(email))
 
 
 @router.get("/{user_id}", response_model=UserRead)

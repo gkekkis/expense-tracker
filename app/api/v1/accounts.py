@@ -11,6 +11,7 @@ from ...schemas.category import CategoryRead
 from ...schemas.expense import ExpenseRead
 from ...schemas.membership import MembershipRead
 from ...schemas.recurring_template import RecurringTemplateRead
+from ...schemas.user import UserLookupRead, UserLookupRequest
 from ...services.accounts.account_service import (
     create_account,
     get_account_by_id,
@@ -21,6 +22,7 @@ from ...services.accounts.account_service import (
 )
 from ...services.category_service import get_categories_by_account
 from ...services.expense_service import get_recurring_templates_by_account
+from ...services.user_service import lookup_user_for_account
 from ..dependencies import get_current_user_id, get_db
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -59,6 +61,16 @@ def get_account_memberships_by_id_endpoint(
     )
 
     return all_account_memberships
+
+
+@router.post("/{account_id}/user-lookup", response_model=UserLookupRead | None)
+def lookup_user_endpoint(
+    account_id: UUID, lookup_in: UserLookupRequest, current_user_id: CurrentUser, db: Db
+) -> UserLookupRead | None:
+    # POST so the email stays out of URLs and server access logs.
+    return lookup_user_for_account(
+        session=db, account_id=account_id, email=str(lookup_in.email), current_user_id=current_user_id
+    )
 
 
 @router.get("/{account_id}/expenses", response_model=list[ExpenseRead])
