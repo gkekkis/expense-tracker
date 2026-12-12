@@ -19,7 +19,7 @@ Apply database migrations before running the collection:
 Expected Alembic version:
 
 ```text
-f8a1c2b3d4e5 (head)
+a3e7c1d9b2f4 (head)
 ```
 
 Make sure Alembic and Uvicorn are using the same database mode in the same terminal.
@@ -69,8 +69,8 @@ Run the collection from top to bottom:
 7. `06 Financial Profile & Summaries`
 
 The first authenticated owner login stores `access_token`, which the collection uses by default.
-Member and viewer requests use their own request-level bearer tokens. User lookup uses exact email search instead of
-global user listing; it also stores the member and viewer ids that later requests need.
+Member and viewer requests use their own request-level bearer tokens. At the start of `03 Memberships & RBAC`, the
+owner looks up the member and viewer by email in the new account; this stores the ids that later requests need.
 
 ## Resetting A Run
 
@@ -94,7 +94,8 @@ Prefer bearer tokens for manual QA because they exercise the real authentication
 The collection covers:
 
 - health check
-- login, current-user lookup, exact email user search, and user-discovery denial
+- login and current-user lookup
+- owner lookup of a person by email (name only) and user-discovery denial
 - account creation, listing, reading, and updating
 - default category lookup
 - membership creation and update
