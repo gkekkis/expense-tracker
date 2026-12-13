@@ -168,6 +168,8 @@ Required work:
 - add browser smoke coverage for login and the main manual flow;
 - configure Azure health checks, structured logs, secrets, and database backups;
 - run the daily recurring-entry check as a scheduled job outside the web process;
+- make creating an expense safe to repeat, with an idempotency key sent by the React form;
+- close the known race conditions: the last Owner, household shares, and the daily recurring check (see Overlapping Requests);
 - write a private-release and rollback checklist.
 
 ### Phase 2 - Personal And Household Decision MVP
@@ -183,6 +185,7 @@ Required work:
 - add effective-dated household shares, per-expense splits and settle-up, refunds, and category management;
 - add recurring-item types, renewal reminders, and automatic approval limited to fixed-amount items;
 - add password reset and change, and server-side session revocation for sign-out on every device;
+- detect lost updates on expenses, recurring items, and household settings with a version number (see Overlapping Requests);
 - create an insight/action-inbox model with accept, dismiss, snooze, and irrelevant feedback, and per-user alert priorities;
 - add a curated Greek household benefit/voucher model with source and manual eligibility metadata;
 - add unit fixtures for household formulas and integration fixtures for imports and scheduled results.
@@ -217,6 +220,28 @@ Possible work admitted by validated demand:
 - recommendation quality monitoring and alert throttling;
 - approval policy, action ledger, output validation, and rollback before agent actions;
 - service extraction only where scaling or operational isolation proves necessary.
+
+## Overlapping Requests
+
+Today each request is one database transaction, and unique rules stop duplicate memberships, emails, and recurring item names. Nothing else handles requests that overlap: there are no locks, version checks, or idempotency keys. The last Owner, daily check, and lost update cases below were reproduced on 13 Dec 2026.
+
+### Idempotency: The Same Request Sent Twice (Phase 1)
+
+- **Today:** a double tap, or a retry after a lost answer, creates two expenses. Approving a payment twice is already harmless.
+- **Handling:** the app sends a unique key with each new expense and reuses it when it retries. The server stores the key with the expense under a unique rule, and returns the first result when it sees the key again.
+
+### Race Conditions: Another Request Slips In Between A Check And A Save (Phase 1)
+
+- **Last Owner and household shares.** Today two Owners who demote each other at the same moment leave a workspace with no Owner. Shares that must total 100% will have the same problem. **Handling:** lock the workspace row (`with_for_update()`) before checking, so these changes run one after the other.
+- **Daily recurring check.** Today two copies running at once, for example during a deployment, can each create the same waiting payment. **Handling:** a waiting payment references its recurring item, with a unique rule on the item and its due date. Moving the check out of the web process makes this rarer but does not replace the rule.
+- **Duplicate recurring names.** The database already prevents the duplicate, but one of two identical saves at the same moment gets a server error. **Handling:** return the same 409 as the normal check.
+
+### Lost Updates: Two People Change The Same Thing (Phase 2)
+
+- **Today:** the last save wins and nobody is told. Changes to different fields both survive, as long as the app sends only the fields that changed.
+- **Handling:** each row carries a version number (`version_id_col` in SQLAlchemy). The app sends back the version it loaded; if the row has changed since, the server returns a 409 and the app shows the latest values.
+
+Each fix comes with a test that runs the two requests overlapped, not one after the other.
 
 ## Testing And Release Gates
 
@@ -257,6 +282,15 @@ Before external pilot users:
 - verify backup/restore behavior;
 - audit sensitive mutations and recommendation feedback;
 - define how security issues and incorrect financial results are reported.
+
+### Later Option: An External Identity Provider
+
+Phase 1 signs people in itself: hashed passwords, a signed 24-hour token, and the `app.user_admin` command. A more traditional, banking-style setup hands sign-in to an identity provider over OpenID Connect, for example Microsoft Entra External ID (it fits the Azure target), Auth0, or Keycloak.
+
+- **What moves to the provider:** passwords and resets, multi-factor sign-in, extra checks before sensitive actions (such as changing shares or the base currency), throttling and lockout, short-lived tokens that refresh and can be revoked, and invitations or sign-up.
+- **What stays in the app:** authorization. Workspace roles (Owner, Member, Viewer) stay in `memberships`, checked by `require_account_member` and `require_account_writer`. The API only verifies the provider's signed tokens and links the provider's user id to a `users` row.
+- **Fit:** it closes gaps the app would otherwise build itself: sign-in throttling, ending sign-ins after a password reset, and proper invitations. The costs are an external dependency, its configuration, and a redirect-based sign-in in the React app (Authorization Code with PKCE).
+- **When to revisit:** before onboarding beyond invited testers, before paid editions, and before Phase 4 bank-account access, where a licensed provider will expect strong customer authentication. If adopted, the sign-in throttling and `app.user_admin` work become temporary, so weigh it before investing more in them.
 
 Before opportunity or regulatory intelligence:
 
