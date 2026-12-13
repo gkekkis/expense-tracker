@@ -27,6 +27,7 @@ from ...errors.errors import (
     ProfileUpdateForbiddenError,
     RecurringTemplateCreateForbiddenError,
     RecurringTemplateDoesNotExistError,
+    RecurringTemplateNameTakenError,
     RecurringTemplateUpdateForbiddenError,
     UserDoesNotExistError,
     UserHasNoAccountsError,
@@ -413,6 +414,19 @@ def register_exception_handlers(app: FastAPI):
                 "error_code": "RECURRING_TEMPLATE_CREATE_FORBIDDEN",
                 "detail": f"User with id `{exc.user_id}` is not authorized to create recurring templates for "
                 f"account `{exc.account_id}`.",
+                "path": request.url.path,
+            },
+        )
+
+    @app.exception_handler(RecurringTemplateNameTakenError)
+    async def recurring_template_name_taken_handler(
+        request: Request, exc: RecurringTemplateNameTakenError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "error_code": "RECURRING_TEMPLATE_NAME_TAKEN",
+                "detail": f"Account `{exc.account_id}` already has a recurring template named `{exc.name}`.",
                 "path": request.url.path,
             },
         )

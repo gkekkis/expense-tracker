@@ -13,18 +13,21 @@ from __future__ import annotations
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from ..db.models.account import Account
+from ..db.models.category import Category
 from ..db.models.membership import Membership
 from ..db.models.recurring_template import RecurringTemplate
 from ..domain.expenses.recurring_logic import calculate_next_date
 from ..domain.memberships.membership import MembershipRole
 from ..errors.errors import (
     AccountDoesNotExistError,
+    CategoryNotFoundError,
     RecurringTemplateCreateForbiddenError,
     RecurringTemplateDoesNotExistError,
+    RecurringTemplateNameTakenError,
     RecurringTemplateUpdateForbiddenError,
 )
 from ..schemas.recurring_template import RecurringTemplateCreate, RecurringTemplateUpdate
@@ -45,6 +48,24 @@ def _ensure_can_mutate(membership: Membership, tmpl: RecurringTemplate, user_id:
     raise RecurringTemplateUpdateForbiddenError(
         user_id=user_id, recurring_template_id=tmpl.id, account_id=tmpl.account_id
     )
+
+
+def _ensure_category_in_account(session: Session, category_id: UUID, account_id: UUID) -> None:
+    # Same rule as expenses: another workspace's category is treated as not found.
+    category = session.get(Category, category_id)
+    if not category or category.account_id != account_id:
+        raise CategoryNotFoundError(category_id=category_id)
+
+
+def _ensure_name_free(session: Session, account_id: UUID, name: str, exclude_id: UUID | None = None) -> None:
+    # Exact, case-sensitive match: the same rule as uq_recurring_name_per_account.
+    # The constraint stays as a safety net for two identical saves at the same moment.
+    condition = exists().where(RecurringTemplate.account_id == account_id, RecurringTemplate.name == name)
+    if exclude_id is not None:
+        condition = condition.where(RecurringTemplate.id != exclude_id)
+
+    if session.scalar(select(condition)):
+        raise RecurringTemplateNameTakenError(account_id=account_id, name=name)
 
 
 def list_by_account(session: Session, account_id: UUID, current_user_id: UUID) -> list[RecurringTemplate]:
@@ -70,6 +91,10 @@ def create(session: Session, current_user_id: UUID, payload: RecurringTemplateCr
     # MEMBER and OWNER can create; VIEWER cannot.
     if membership.role not in (MembershipRole.MEMBER, MembershipRole.OWNER):
         raise RecurringTemplateCreateForbiddenError(user_id=current_user_id, account_id=payload.account_id)
+
+    # Only after the role check, so outsiders can't use these errors to probe a workspace.
+    _ensure_category_in_account(session=session, category_id=payload.category_id, account_id=payload.account_id)
+    _ensure_name_free(session=session, account_id=payload.account_id, name=payload.name)
 
     tmpl = RecurringTemplate(**payload.model_dump())
     tmpl.created_by_user_id = current_user_id
@@ -101,6 +126,14 @@ def update(
     _ensure_can_mutate(membership=membership, tmpl=tmpl, user_id=current_user_id)
 
     update_dict = payload.model_dump(exclude_unset=True)
+
+    # Check before setattr: autoflush would otherwise push the new name to the
+    # database during the exists() query and hit the unique constraint.
+    if "category_id" in update_dict:
+        _ensure_category_in_account(session=session, category_id=update_dict["category_id"], account_id=tmpl.account_id)
+    if "name" in update_dict:
+        _ensure_name_free(session=session, account_id=tmpl.account_id, name=update_dict["name"], exclude_id=tmpl.id)
+
     for key, value in update_dict.items():
         setattr(tmpl, key, value)
 

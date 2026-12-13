@@ -189,3 +189,9 @@ class RecurringTemplateCreateForbiddenError(ExpenseTrackerProjectError):
     def __init__(self, user_id: UUID, account_id: UUID):
         self.user_id = user_id
         self.account_id = account_id
+
+
+class RecurringTemplateNameTakenError(ExpenseTrackerProjectError):
+    def __init__(self, account_id: UUID, name: str):
+        self.account_id = account_id
+        self.name = name
